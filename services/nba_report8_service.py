@@ -1,7 +1,7 @@
-from services.final_attainment_service import calculate_final_co_attainment
-from services.co_po_service import get_course_mappings
-from services.co_service import get_co_by_id
+from services.contribution_engine import get_co_po_contribution
 
+def get_final_co_po_contribution(course_id, target_score=10):
+    return get_co_po_contribution(course_id, target_score, "final")
 
 def get_final_co_po_contribution(course_id, target_score=10):
 

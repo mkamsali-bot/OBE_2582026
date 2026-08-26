@@ -1,69 +1,62 @@
-from services.attainment_service import calculate_course_attainment
-from services.co_po_service import get_course_mappings
-from services.co_service import get_co_by_id
+from services.contribution_engine import get_co_po_contribution
 
+def get_direct_co_po_contribution(course_id, target_score=10):
+    return get_co_po_contribution(course_id, target_score, "direct")
 
-def get_direct_co_po_contribution(course_id):
+def get_direct_co_po_contribution(course_id, target_score=10):
+    """
+    Report 6 – Direct CO → PO / PSO Contribution.
 
-    student_results = calculate_course_attainment(course_id)
+    Source:
+        Direct CO Assessment (%) from the existing tested
+        attainment service.
+
+    NBA methodology:
+        CO Attainment Level =
+            <60%          -> Level 1
+            >=60% and <70% -> Level 2
+            >=70%         -> Level 3
+
+        Contribution =
+            CO Attainment Level × Mapping Value / 3
+
+    The PO/PSO final row is the average contribution
+    across the course COs.
+    """
+
+    # ---------------------------------------------------------
+    # Existing tested Direct CO Assessment
+    # ---------------------------------------------------------
+    direct = calculate_co_attainment_percentage(
+        course_id,
+        target_score
+    )
+
+    # ---------------------------------------------------------
+    # Existing CO-PO-PSO mapping
+    # ---------------------------------------------------------
     mappings = get_course_mappings(course_id)
-
-    # ---------------------------------------------------------
-    # Average direct CO attainment
-    # ---------------------------------------------------------
-    co_totals = {}
-    co_counts = {}
-
-    for student in student_results.values():
-
-        for co_id, score in student["co_scores"].items():
-
-            co_totals[co_id] = (
-                co_totals.get(co_id, 0.0) + float(score)
-            )
-
-            co_counts[co_id] = (
-                co_counts.get(co_id, 0) + 1
-            )
-
-    direct_co = {}
-
-    for co_id, total in co_totals.items():
-
-        count = co_counts.get(co_id, 0)
-
-        direct_co[co_id] = (
-            round(total / count, 2)
-            if count
-            else 0.0
-        )
-
-    # ---------------------------------------------------------
-    # PO/PSO column totals
-    # ---------------------------------------------------------
-    po_sums = {
-        f"po{i}": 0
-        for i in range(1, 13)
-    }
-
-    pso_sums = {
-        f"pso{i}": 0
-        for i in range(1, 4)
-    }
+    print("===== REPORT 6 MAPPINGS =====")
 
     for mapping in mappings:
+        print(
+            mapping["co_id"],
+            {
+                f"PO{i}": mapping[f"po{i}"]
+                for i in range(1, 13)
+            },
+            {
+                f"PSO{i}": mapping[f"pso{i}"]
+                for i in range(1, 4)
+            }
+        )
 
-        for i in range(1, 13):
-            po_sums[f"po{i}"] += mapping[f"po{i}"] or 0
-
-        for i in range(1, 4):
-            pso_sums[f"pso{i}"] += mapping[f"pso{i}"] or 0
-
-    # ---------------------------------------------------------
-    # Contribution
-    # ---------------------------------------------------------
     results = []
-
+    print("===== REPORT 6 DIRECT CO =====")
+    print(direct)
+    # ---------------------------------------------------------
+    # Build CO contribution rows
+    # ---------------------------------------------------------
     for mapping in mappings:
 
         co_id = mapping["co_id"]
@@ -76,49 +69,111 @@ def get_direct_co_po_contribution(course_id):
             else f"CO{co_id}"
         )
 
-        co_attainment = direct_co.get(
+        attainment_data = direct.get(
             co_id,
-            0.0
+            {
+                "percentage": 0.0,
+                "co_code": co_code,
+            }
         )
+
+        percentage = float(
+            attainment_data["percentage"]
+        )
+
+        # -----------------------------------------------------
+        # CO Attainment Level
+        # -----------------------------------------------------
+        if percentage < 60:
+            level = 1.0
+
+        elif percentage < 70:
+            level = 2.0
+
+        else:
+            level = 3.0
 
         row = {
             "co_id": co_id,
             "co_code": co_code,
-            "co_attainment": co_attainment,
+            "direct_percentage": percentage,
+            "co_attainment_level": level,
         }
 
-        # PO
+        # -----------------------------------------------------
+        # PO contribution
+        # -----------------------------------------------------
         for i in range(1, 13):
 
-            strength = mapping[f"po{i}"] or 0
-            denominator = po_sums[f"po{i}"]
+            mapping_value = mapping[f"po{i}"] or 0
 
-            if strength == 0 or denominator == 0:
-                value = 0.0
+            if mapping_value == 0:
+                contribution = 0.0
             else:
-                value = round(
-                    co_attainment * strength / denominator,
+                contribution = round(
+                    level * mapping_value / 3,
                     2
                 )
 
-            row[f"po{i}"] = value
+            row[f"po{i}"] = contribution
 
-        # PSO
+        # -----------------------------------------------------
+        # PSO contribution
+        # -----------------------------------------------------
         for i in range(1, 4):
 
-            strength = mapping[f"pso{i}"] or 0
-            denominator = pso_sums[f"pso{i}"]
+            mapping_value = mapping[f"pso{i}"] or 0
 
-            if strength == 0 or denominator == 0:
-                value = 0.0
+            if mapping_value == 0:
+                contribution = 0.0
             else:
-                value = round(
-                    co_attainment * strength / denominator,
+                contribution = round(
+                    level * mapping_value / 3,
                     2
                 )
 
-            row[f"pso{i}"] = value
-
+            row[f"pso{i}"] = contribution
+        print("===== REPORT 6 GENERATED ROW =====")
+        print(row)
         results.append(row)
+        
+
+    # ---------------------------------------------------------
+    # Average PO / PSO contribution across COs
+    # ---------------------------------------------------------
+    average_row = {
+        "co_id": None,
+        "co_code": "AVERAGE",
+        "direct_percentage": None,
+        "co_attainment_level": None,
+    }
+
+    for i in range(1, 13):
+
+        values = [
+            row[f"po{i}"]
+            for row in results
+        ]
+
+        average_row[f"po{i}"] = (
+            round(sum(values) / len(values), 2)
+            if values
+            else 0.0
+        )
+
+    for i in range(1, 4):
+
+        values = [
+            row[f"pso{i}"]
+            for row in results
+        ]
+
+        average_row[f"pso{i}"] = (
+            round(sum(values) / len(values), 2)
+            if values
+            else 0.0
+        )
+
+    results.append(average_row)
 
     return results

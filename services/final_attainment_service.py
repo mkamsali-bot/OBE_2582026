@@ -38,9 +38,10 @@ def calculate_final_co_attainment(
         )
 
         result[co_id] = {
-            "direct": direct_percentage,
-            "indirect": indirect_percentage,
-            "final": final_percentage
-        }
+        "co_code": row["co_code"],
+        "direct": direct_percentage,
+        "indirect": indirect_percentage,
+        "final": final_percentage
+    }
 
     return result

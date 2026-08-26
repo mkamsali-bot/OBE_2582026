@@ -1,7 +1,7 @@
-from services.indirect_attainment_service import get_indirect_attainment
-from services.co_po_service import get_course_mappings
-from services.co_service import get_co_by_id
+from services.contribution_engine import get_co_po_contribution
 
+def get_indirect_co_po_contribution(course_id, target_score=10):
+    return get_co_po_contribution(course_id, target_score, "indirect")
 
 def get_indirect_co_po_contribution(course_id):
 
