@@ -550,29 +550,3 @@ def nba_report9_excel(course_id: int):
             'attachment; filename="Final_PO_PSO_Attainment_Summary.xlsx"'
         }
     )
-from services.contribution_engine import get_co_po_contribution
-@router.get("/test-contribution-direct")
-def test_direct(course_id: int):
-    return get_co_po_contribution(
-        course_id,
-        target_score=10,
-        source="direct"
-    )
-
-
-@router.get("/test-contribution-indirect")
-def test_indirect(course_id: int):
-    return get_co_po_contribution(
-        course_id,
-        target_score=10,
-        source="indirect"
-    )
-
-
-@router.get("/test-contribution-final")
-def test_final(course_id: int):
-    return get_co_po_contribution(
-        course_id,
-        target_score=10,
-        source="final"
-    )

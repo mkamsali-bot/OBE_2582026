@@ -58,8 +58,7 @@ app.include_router(marks_upload_router)
 app.include_router(co_attainment_router)
 app.include_router(indirect_attainment_router)
 app.include_router(nba_reports_router)
-print(type(app))
-print(app)
+print("NBA router included")
 
 from fastapi.routing import APIRoute
 
